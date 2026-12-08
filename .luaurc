@@ -1,0 +1,7 @@
+{
+  "aliases": {
+    "rc": ".",
+    "rc_argv": "./argv",
+    "simd_json": "./.deps/simd_json"
+  }
+}

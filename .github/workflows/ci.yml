@@ -1,0 +1,37 @@
+# rc's tests on Lute v1.0.0 and on neoc v0.3.0, each the released binary checked against its published checksum.
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch Lute v1.0.0 and neoc v0.3.0
+        run: |
+          set -eu
+          case "$(uname -s)-$(uname -m)" in
+            Linux-x86_64) lute=lute-linux-x86_64; neoc=neoc-x86_64-unknown-linux-gnu ;;
+            Linux-aarch64) lute=lute-linux-aarch64; neoc=neoc-aarch64-unknown-linux-gnu ;;
+            Darwin-arm64) lute=lute-macos-aarch64; neoc=neoc-aarch64-apple-darwin ;;
+          esac
+          mkdir -p bin
+          curl -fsSL -o lute.zip "https://github.com/luau-lang/lute/releases/download/v1.0.0/$lute.zip"
+          unzip -q -o lute.zip -d lute && mv "$(find lute -type f -name lute | head -1)" bin/lute
+          base=https://github.com/flying-dice/neoc/releases/download/v0.3.0
+          curl -fsSL -o bin/neoc "$base/$neoc" && curl -fsSL -o SHA256SUMS "$base/SHA256SUMS"
+          expected=$(grep " $neoc\$" SHA256SUMS | cut -d' ' -f1)
+          actual=$(shasum -a 256 bin/neoc | cut -d' ' -f1)
+          [ "$expected" = "$actual" ] || { echo "neoc checksum mismatch"; exit 1; }
+          chmod +x bin/lute bin/neoc
+          echo "$PWD/bin" >> "$GITHUB_PATH"
+      - run: tests/run.sh

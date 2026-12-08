@@ -1,0 +1,4 @@
+.deps/
+tests/.tmp/
+Packages/
+loom.lock.luau
