@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -34,4 +35,51 @@ jobs:
           [ "$expected" = "$actual" ] || { echo "neoc checksum mismatch"; exit 1; }
           chmod +x bin/lute bin/neoc
           echo "$PWD/bin" >> "$GITHUB_PATH"
+      # The commands from simd_json's README, "Get the library", into .deps as the README's "Develop" says.
+      - name: Fetch simd_json v0.1.0
+        run: |
+          set -eu
+          case "$(uname -s)-$(uname -m)" in
+            Linux-x86_64) t=x86_64-unknown-linux-gnu e=so ;;
+            Linux-aarch64) t=aarch64-unknown-linux-gnu e=so ;;
+            Darwin-arm64) t=aarch64-apple-darwin e=dylib ;;
+          esac
+          v=0.1.0
+          a=neoc-simd_json-$v-$t.tar.gz
+          curl -fsSLO "https://github.com/flying-dice/neoc-vnd-simd-json/releases/download/v$v/$a"
+          curl -fsSLO "https://github.com/flying-dice/neoc-vnd-simd-json/releases/download/v$v/$a.sha256"
+          shasum -a 256 -c "$a.sha256"
+          mkdir -p .deps
+          tar xzf "$a" -C .deps "neoc-simd_json.$e"
+          mv ".deps/neoc-simd_json.$e" ".deps/simd_json.$e"
+          rm "$a" "$a.sha256"
       - run: tests/run.sh
+      # A fresh project installs rc as the README says: Loom fetches this commit's archive (on a tag, the tag's, so the
+      # documented `rev` itself), the project's .luaurc has the documented aliases, and native/ holds the library
+      # fetched above. Both entry points must give the same config.
+      - name: Install as the README says, in a fresh project
+        env:
+          REV: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -eu
+          e=so; [ "$(uname -s)" = Darwin ] && e=dylib
+          app="$RUNNER_TEMP/app"; mkdir "$app"; cd "$app"
+          cat > loom.config.luau <<EOF
+          return { package = { name = "app", version = "0.1.0", dependencies = {
+            rc = { rev = "$REV", source = "https://github.com/flying-dice/neoc-rc", sourceKind = "github" },
+          } } }
+          EOF
+          lute pkg install
+          [ ! -e "Packages/rc@$REV/.luaurc" ] || { echo "the installed package carries rc's development .luaurc"; exit 1; }
+          # @rc first, with only the rc alias and no native library: it needs no native setup.
+          echo "{ \"aliases\": { \"rc\": \"./Packages/rc@$REV\" } }" > .luaurc
+          echo '{ "port": 9000 }' > .apprc
+          printf 'local rc = require("@rc")\nprint(rc("app", { port = 1 }).port, rc.jsonDecoder())\n' > std.luau
+          printf 'local rc = require("@rc/simd")\nprint(rc("app", { port = 1 }).port, rc.jsonDecoder())\n' > simd.luau
+          check() { [ "$1" = "$2" ] || { echo "expected '$2', got '$1'"; exit 1; }; echo "$1"; }
+          check "$(lute run std.luau)" "$(printf '9000\t@std/json')"
+          check "$(neoc run --allow @lute/fs,@lute/process,@lute/system std.luau)" "$(printf '9000\t@std/json')"
+          # Then @rc/simd in the same project: the library in native/ and the simd_json alias added.
+          mkdir native && cp "$GITHUB_WORKSPACE/.deps/simd_json.$e" native/
+          echo "{ \"aliases\": { \"rc\": \"./Packages/rc@$REV\", \"simd_json\": \"./native/simd_json\" } }" > .luaurc
+          check "$(neoc run --allow simd_json,@lute/fs,@lute/process,@lute/system simd.luau)" "$(printf '9000\tsimd_json')"

@@ -1,0 +1,5 @@
+# Left out of the archive Loom installs. The root .luaurc holds this repository's development aliases; inside an
+# installed package it would hide the app's own `simd_json` alias from simd.luau.
+/.luaurc export-ignore
+/.github export-ignore
+/tests export-ignore
