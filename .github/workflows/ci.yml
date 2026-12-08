@@ -34,4 +34,22 @@ jobs:
           [ "$expected" = "$actual" ] || { echo "neoc checksum mismatch"; exit 1; }
           chmod +x bin/lute bin/neoc
           echo "$PWD/bin" >> "$GITHUB_PATH"
+      # The commands from simd_json's README, "Get the library", into .deps as the README's "Develop" says.
+      - name: Fetch simd_json v0.1.0
+        run: |
+          set -eu
+          case "$(uname -s)-$(uname -m)" in
+            Linux-x86_64) t=x86_64-unknown-linux-gnu e=so ;;
+            Linux-aarch64) t=aarch64-unknown-linux-gnu e=so ;;
+            Darwin-arm64) t=aarch64-apple-darwin e=dylib ;;
+          esac
+          v=0.1.0
+          a=neoc-simd_json-$v-$t.tar.gz
+          curl -fsSLO "https://github.com/flying-dice/neoc-vnd-simd-json/releases/download/v$v/$a"
+          curl -fsSLO "https://github.com/flying-dice/neoc-vnd-simd-json/releases/download/v$v/$a.sha256"
+          shasum -a 256 -c "$a.sha256"
+          mkdir -p .deps
+          tar xzf "$a" -C .deps "neoc-simd_json.$e"
+          mv ".deps/neoc-simd_json.$e" ".deps/simd_json.$e"
+          rm "$a" "$a.sha256"
       - run: tests/run.sh

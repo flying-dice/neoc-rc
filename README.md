@@ -44,21 +44,61 @@ environment values are text; arguments that look like numbers are numbers. A JSO
 
 ## Installing
 
-rc is a package: [`loom.config.luau`](loom.config.luau) names it and its one dependency, simd_json, which only neoc
-uses. Add it to your project's `loom.config.luau`:
+These are manual steps; nothing generates them. Lute's package manager, Loom, fetches the Luau source. You write one
+alias line, and for `@rc/simd` you fetch one native library.
+
+**1. Add rc to your project's `loom.config.luau` and install it.**
 
 ```luau
-rc = { rev = "v0.1.0", source = "https://github.com/flying-dice/neoc-rc", sourceKind = "github" },
+return {
+	package = {
+		name = "myapp",
+		version = "0.1.0",
+		dependencies = {
+			rc = { rev = "v0.1.0", source = "https://github.com/flying-dice/neoc-rc", sourceKind = "github" },
+		},
+	},
+}
 ```
 
-**On Lute**, `lute pkg install`, then alias `rc` to the installed folder in your `.luaurc`. Lute grants nothing, so
-nothing else is needed.
+```sh
+lute pkg install    # writes Packages/rc@v0.1.0 (and simd_json's source, which only @rc/simd uses)
+```
 
-**On neoc**, `@rc` needs these grants: `--allow @lute/fs,@lute/process,@lute/system` (files, environment and paths come
-from Lute's `@std` library, which neoc runs unchanged). `@rc/simd` also needs simd_json's native library for your
-machine, aliased as `simd_json`, and `--allow simd_json`. How neoc links native packages for development and builds them into an app for each target
-is [neoc's decision 041](https://github.com/flying-dice/neoc/blob/main/crates/neoc/requirements/decisions/041-an-app-ships-as-one-ntar-per-target.md);
-[`tests/run.sh`](tests/run.sh) shows the hand-wired version.
+**2. Alias it in your project's `.luaurc`.** Neither runtime reads Loom's lockfile, so `require("@rc")` needs this line:
+
+```json
+{ "aliases": { "rc": "./Packages/rc@v0.1.0" } }
+```
+
+Change the folder when you change `rev`. Without an alias, `require("./Packages/rc@v0.1.0")` works too.
+
+**3. Run it.**
+
+```sh
+lute run main.luau
+neoc run --allow @lute/fs,@lute/process,@lute/system main.luau
+```
+
+Lute grants nothing. neoc needs those three grants because rc reads files, the environment and paths through Lute's
+`@std` library, which neoc runs unchanged.
+
+### `@rc/simd` on neoc
+
+`@rc/simd` also needs simd_json's native library for your machine. Loom doesn't fetch binaries, so download it once by
+following [simd_json's "Get the library"](https://github.com/flying-dice/neoc-vnd-simd-json#get-the-library). That
+puts it at `native/simd_json.so` (`.dylib` on macOS). Then alias it next to rc in `.luaurc`:
+
+```json
+{ "aliases": { "rc": "./Packages/rc@v0.1.0", "simd_json": "./native/simd_json" } }
+```
+
+```sh
+neoc run --allow simd_json,@lute/fs,@lute/process,@lute/system main.luau
+```
+
+The alias must be called `simd_json`, because that is what `@rc/simd` requires. The grant is the library's file name
+(`simd_json`), not the alias. Don't commit `native/`: each machine fetches its own.
 
 ## Choosing the JSON reader
 
@@ -71,13 +111,18 @@ rc never asks which runtime it is on. You choose by what you require:
 
 ## Develop
 
+The root `.luaurc` holds this repository's development aliases: `rc`, `rc_argv`, and `simd_json` pointing at
+`.deps/simd_json`. It is left out of the archive Loom installs (`.gitattributes`). Before the first test run, put simd_json's
+library at `.deps/simd_json.so` (`.dylib` on macOS) by following
+[simd_json's "Get the library"](https://github.com/flying-dice/neoc-vnd-simd-json#get-the-library), with `.deps` in
+place of `native`. Then:
+
 ```sh
 tests/run.sh    # @rc on Lute and on neoc, then @rc/simd on neoc (LUTE=..., NEOC=... to pick the binaries)
 ```
 
 The tests run unchanged on both and read only files they write under `tests/.tmp`. CI runs them on Linux x86-64, Linux
-arm64 and macOS arm64, with Lute v1.0.0 and neoc v0.3.0. The root `.luaurc` holds the aliases for developing here
-only (`rc`, `rc_argv`, and `simd_json` pointing at `.deps/`).
+arm64 and macOS arm64, with Lute v1.0.0 and neoc v0.3.0, after fetching the library with the same documented commands.
 
 ## Licence
 
