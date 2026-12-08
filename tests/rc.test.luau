@@ -1,7 +1,11 @@
 --!strict
 -- rc's tests. They run unchanged on Lute and on neoc (tests/run.sh runs both) and need nothing outside this folder.
+-- The argument picks the entry point under test: `std` (require("@rc"), the default) or `simd` (require("@rc/simd")).
 
-local rc = require("@rc")
+local process = require("@lute/process")
+local entry = process.args[2] or "std"
+assert(entry == "std" or entry == "simd", `unknown entry {entry}: std or simd`)
+local rc = if entry == "simd" then require("@rc/simd") else require("@rc")
 local fs = require("@std/fs")
 local path = require("@std/path")
 local stdprocess = require("@std/process")
@@ -127,9 +131,8 @@ test("arguments are read the way minimist reads them", function()
 	eq(a._[2], "--raw", "after --, everything is positional")
 end)
 
-test("the JSON decoder is the runtime's own: simd_json on neoc, @std/json on Lute", function()
-	local expected = if rawget(_G, "package") ~= nil then "simd_json" else "@std/json"
-	eq(rc.jsonDecoder(), expected, "decoder")
+test("each entry point reads JSON with its own decoder: @rc with @std/json, @rc/simd with simd_json", function()
+	eq(rc.jsonDecoder(), if entry == "simd" then "simd_json" else "@std/json", "decoder")
 	eq(rc.parse('{ "a": { "b": [1, 2] } }').a.b[2], 2, "parse")
 end)
 

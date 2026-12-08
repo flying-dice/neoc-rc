@@ -1,5 +1,5 @@
--- rc as a package. Lute's Loom reads `package`. simd_json is used only on neoc (rc's JSON there); on Lute, rc reads
--- JSON with @std/json and never requires it.
+-- rc as a package. Lute's Loom reads `package`. simd_json is used only by the `@rc/simd` entry point; `@rc` reads JSON
+-- with @std/json and never requires it.
 return {
 	package = {
 		name = "rc",

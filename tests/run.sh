@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Runs rc's tests on Lute and on neoc. LUTE and NEOC name the binaries (default: lute and neoc on PATH).
+# Runs rc's tests: `@rc` on Lute and on neoc (the same code, the same results), and `@rc/simd` on neoc, which loads
+# native modules. LUTE and NEOC name the binaries (default: lute and neoc on PATH).
 #
-# On neoc, rc reads JSON with simd_json, a native module: this fetches simd_json's v0.1.0 release for this machine,
-# checks it against the release's .sha256, and points the simd_json alias at it (tests/.luaurc, rc's own aliases are
-# in the root .luaurc).
+# `@rc/simd` reads JSON with simd_json: this fetches simd_json's v0.1.0 release for this machine, checks it against the
+# release's .sha256, and the root .luaurc's simd_json alias points at it.
 set -eu
 cd "$(dirname "$0")/.."
 LUTE="${LUTE:-lute}"
@@ -27,7 +27,9 @@ if [ ! -f ".deps/simd_json.$ext" ]; then
   mv ".deps/neoc-simd_json.$ext" ".deps/simd_json.$ext"
 fi
 
-echo "== Lute"
-"$LUTE" run tests/rc.test.luau
-echo "== neoc"
-"$NEOC" run --allow simd_json,@lute/fs,@lute/process,@lute/system tests/rc.test.luau
+echo "== Lute: @rc"
+"$LUTE" run tests/rc.test.luau std
+echo "== neoc: @rc"
+"$NEOC" run --allow @lute/fs,@lute/process,@lute/system tests/rc.test.luau std
+echo "== neoc: @rc/simd"
+"$NEOC" run --allow simd_json,@lute/fs,@lute/process,@lute/system tests/rc.test.luau simd
