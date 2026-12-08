@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -53,3 +54,29 @@ jobs:
           mv ".deps/neoc-simd_json.$e" ".deps/simd_json.$e"
           rm "$a" "$a.sha256"
       - run: tests/run.sh
+      # A fresh project installs rc as the README says: Loom fetches this commit's archive (on a tag, the tag's, so the
+      # documented `rev` itself), the project's .luaurc has the documented aliases, and native/ holds the library
+      # fetched above. Both entry points must give the same config.
+      - name: Install as the README says, in a fresh project
+        env:
+          REV: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -eu
+          e=so; [ "$(uname -s)" = Darwin ] && e=dylib
+          app="$RUNNER_TEMP/app"; mkdir "$app"; cd "$app"
+          cat > loom.config.luau <<EOF
+          return { package = { name = "app", version = "0.1.0", dependencies = {
+            rc = { rev = "$REV", source = "https://github.com/flying-dice/neoc-rc", sourceKind = "github" },
+          } } }
+          EOF
+          lute pkg install
+          [ ! -e "Packages/rc@$REV/.luaurc" ] || { echo "the installed package carries rc's development .luaurc"; exit 1; }
+          mkdir native && cp "$GITHUB_WORKSPACE/.deps/simd_json.$e" native/
+          echo "{ \"aliases\": { \"rc\": \"./Packages/rc@$REV\", \"simd_json\": \"./native/simd_json\" } }" > .luaurc
+          echo '{ "port": 9000 }' > .apprc
+          printf 'local rc = require("@rc")\nprint(rc("app", { port = 1 }).port, rc.jsonDecoder())\n' > std.luau
+          printf 'local rc = require("@rc/simd")\nprint(rc("app", { port = 1 }).port, rc.jsonDecoder())\n' > simd.luau
+          check() { [ "$1" = "$2" ] || { echo "expected '$2', got '$1'"; exit 1; }; echo "$1"; }
+          check "$(lute run std.luau)" "$(printf '9000\t@std/json')"
+          check "$(neoc run --allow @lute/fs,@lute/process,@lute/system std.luau)" "$(printf '9000\t@std/json')"
+          check "$(neoc run --allow simd_json,@lute/fs,@lute/process,@lute/system simd.luau)" "$(printf '9000\tsimd_json')"
