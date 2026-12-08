@@ -71,12 +71,15 @@ jobs:
           EOF
           lute pkg install
           [ ! -e "Packages/rc@$REV/.luaurc" ] || { echo "the installed package carries rc's development .luaurc"; exit 1; }
-          mkdir native && cp "$GITHUB_WORKSPACE/.deps/simd_json.$e" native/
-          echo "{ \"aliases\": { \"rc\": \"./Packages/rc@$REV\", \"simd_json\": \"./native/simd_json\" } }" > .luaurc
+          # @rc first, with only the rc alias and no native library: it needs no native setup.
+          echo "{ \"aliases\": { \"rc\": \"./Packages/rc@$REV\" } }" > .luaurc
           echo '{ "port": 9000 }' > .apprc
           printf 'local rc = require("@rc")\nprint(rc("app", { port = 1 }).port, rc.jsonDecoder())\n' > std.luau
           printf 'local rc = require("@rc/simd")\nprint(rc("app", { port = 1 }).port, rc.jsonDecoder())\n' > simd.luau
           check() { [ "$1" = "$2" ] || { echo "expected '$2', got '$1'"; exit 1; }; echo "$1"; }
           check "$(lute run std.luau)" "$(printf '9000\t@std/json')"
           check "$(neoc run --allow @lute/fs,@lute/process,@lute/system std.luau)" "$(printf '9000\t@std/json')"
+          # Then @rc/simd in the same project: the library in native/ and the simd_json alias added.
+          mkdir native && cp "$GITHUB_WORKSPACE/.deps/simd_json.$e" native/
+          echo "{ \"aliases\": { \"rc\": \"./Packages/rc@$REV\", \"simd_json\": \"./native/simd_json\" } }" > .luaurc
           check "$(neoc run --allow simd_json,@lute/fs,@lute/process,@lute/system simd.luau)" "$(printf '9000\tsimd_json')"

@@ -49,6 +49,10 @@ alias line, and for `@rc/simd` you fetch one native library.
 
 **1. Add rc to your project's `loom.config.luau` and install it.**
 
+`v0.1.0` is the first release, and it isn't tagged yet. Until it is, pin a commit of `main` instead, with its full SHA
+in place of `v0.1.0` here and in the folder names below. CI installs each commit this way, in a fresh project
+(`rev = "<40-character commit SHA>"`, then `./Packages/rc@<that SHA>`).
+
 ```luau
 return {
 	package = {
