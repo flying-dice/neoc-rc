@@ -126,7 +126,7 @@ tests/run.sh    # @rc on Lute and on neoc, then @rc/simd on neoc (LUTE=..., NEOC
 ```
 
 The tests run unchanged on both and read only files they write under `tests/.tmp`. CI runs them on Linux x86-64, Linux
-arm64 and macOS arm64, with Lute v1.0.0 and neoc v0.3.0, after fetching the library with the same documented commands.
+arm64, macOS arm64 and Windows x86-64 (`@rc` only: neoc has no native modules on Windows), with Lute v1.0.0 and neoc v0.3.0, after fetching the library with the same documented commands.
 
 ## Licence
 
